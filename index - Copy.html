@@ -1,0 +1,244 @@
+
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Luxury Table Reservation</title>
+
+<!-- intl tel input -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@19.2.16/build/css/intlTelInput.css">
+
+<style>
+* { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body { min-height:100vh; background: linear-gradient(135deg,#0f2027,#203a43,#2c5364); display:flex; align-items:center; justify-content:center; padding:20px;}
+.form-box { width:420px; background:rgba(255,255,255,0.95); padding:28px; border-radius:18px; box-shadow:0 20px 40px rgba(0,0,0,0.25); animation:fadeIn 0.6s ease;}
+@keyframes fadeIn { from {opacity:0; transform: translateY(20px);} to {opacity:1; transform: translateY(0);} }
+h2 { text-align:center; margin-bottom:22px; color:#203a43; font-weight:700; }
+input, select { width:100%; padding:11px 12px; margin-bottom:14px; border-radius:10px; border:1px solid #ccc; font-size:14px;}
+input:focus, select:focus { outline:none; border-color:#2c5364; }
+button { width:100%; padding:13px; border-radius:12px; border:none; background:linear-gradient(135deg,#1d976c,#93f9b9); font-size:16px; font-weight:700; cursor:pointer; color:#033; transition:0.3s; margin-bottom:10px;}
+button:hover { transform:translateY(-1px); box-shadow:0 6px 14px rgba(0,0,0,0.2);}
+button:disabled { background:#ccc; cursor:not-allowed; }
+#qrContainer { display:none; margin-top:20px; text-align:center; }
+#qrContainer canvas { margin-bottom:10px; border-radius:10px; }
+.qr-btn { width:auto; padding:6px 12px; margin:5px; background:#007bff; color:#fff; border:none; border-radius:5px; cursor:pointer; }
+.qr-btn:hover { background:#0056b3; }
+.small { font-size:12px; text-align:center; color:#666; }
+</style>
+</head>
+<body>
+
+<div class="form-box">
+  <h2>Table Reservation</h2>
+
+  <input id="firstName" placeholder="First Name">
+  <input id="lastName" placeholder="Last Name">
+
+  <!-- International Phone -->
+  <input id="phone" type="tel" placeholder="Phone Number">
+
+  <input id="email" placeholder="Email (optional)">
+  <input id="people" type="number" placeholder="Number of People">
+
+  <label>Start Time</label>
+  <input id="startTime" type="datetime-local">
+
+  <label>End Time</label>
+  <input id="endTime" type="datetime-local">
+
+
+  <select id="table">
+    <option value="">Select Table</option>
+    <option value="T1">Table 1</option>
+    <option value="T2">Table 2</option>
+    <option value="T3">Table 3</option>
+    <option value="T1">Table 4</option>
+    <option value="T2">Table 5</option>
+    <option value="T3">Table 6</option>
+    <option value="T1">Table 7</option>
+    <option value="T2">Table 8</option>
+    <option value="T3">Table 9</option>
+    <option value="T1">Table 201</option>
+    <option value="T2">Table 202</option>
+    <option value="T3">Table 203</option>
+    <option value="T1">Table 204</option>
+    <option value="T2">Table 301</option>
+    <option value="T3">Table 302</option>
+    <option value="T1">Table 303</option>
+    <option value="T2">Table 304</option>
+    <option value="T3">Table 401</option>
+    <option value="T1">Table 402</option>
+    <option value="T2">Table 403</option>
+    <option value="T3">Table 404</option>
+    <option value="T1">Table 501</option>
+    <option value="T2">Table 502</option>
+    <option value="T3">Table 503</option>
+    <option value="T1">Table 504</option>
+    <option value="T2">Table 601</option>
+    <option value="T3">Table 602</option>
+    <option value="T2">Table 603</option>
+    <option value="T3">Table 604</option>
+  </select>
+
+  <button id="reserveBtn">Reserve Now</button>
+
+  <div id="qrContainer">
+    <canvas id="qrCanvas"></canvas>
+    <!-- <div class="small">Show this QR at the entrance</div> -->
+    <button class="qr-btn" id="copyMessage">Copy Reservation Message</button>
+  </div>
+
+  <button id="newReservationBtn" class="qr-btn" style="display: inline-block;position: relative;left: 4;">Make New Reservation</button>
+</div>
+
+<!-- QR -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+
+<!-- intl tel -->
+<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@19.2.16/build/js/intlTelInput.min.js"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+
+/* Firebase Config */
+const firebaseConfig = {
+  apiKey: "AIzaSyAqt4WhR-KsT5u3eQ1af0_CmKlDNC62few",
+  authDomain: "kitchen-menu-28ba8.firebaseapp.com",
+  projectId: "kitchen-menu-28ba8",
+  storageBucket: "kitchen-menu-28ba8.firebasestorage.app",
+  messagingSenderId: "280104304769",
+  appId: "1:280104304769:web:40ec1188d8a7a7234d0d80"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+/* intl-tel-input */
+const phoneInput = document.querySelector("#phone");
+const iti = window.intlTelInput(phoneInput, {
+  initialCountry: "auto",
+  nationalMode: false,
+  excludeCountries: ["il"], // remove Israel
+  preferredCountries: ["eg","de","ru","it","fr"],
+  utilsScript: "https://cdn.jsdelivr.net/npm/intl-tel-input@19.2.16/build/js/utils.js",
+  geoIpLookup: success => {
+    fetch("https://ipapi.co/json/")
+      .then(r => r.json())
+      .then(d => success(d.country_code))
+      .catch(()=>success("eg"));
+  }
+});
+
+/* Elements */
+const reserveBtn = document.getElementById("reserveBtn");
+const newReservationBtn = document.getElementById("newReservationBtn");
+
+/* Submit Form */
+async function submitForm() {
+  const btn = reserveBtn;
+  btn.disabled = true;
+  btn.textContent = "Checking availability...";
+
+  if (!iti.isValidNumber()) {
+    alert("❌ Please enter a valid international phone number");
+    btn.disabled = false;
+    btn.textContent = "Reserve Now";
+    return;
+  }
+
+  const start = new Date(startTime.value);
+  const end = new Date(endTime.value);
+  const table = document.getElementById("table").value;
+
+  if (end <= start) {
+    alert("❌ End time must be after start time");
+    btn.disabled = false;
+    btn.textContent = "Reserve Now";
+    return;
+  }
+
+  /* Check overlapping bookings */
+  const q = query(collection(db,"reservations"), where("table","==",table));
+  const snap = await getDocs(q);
+  for(const d of snap.docs){
+    const r = d.data();
+    const rs = new Date(r.startTime);
+    const re = new Date(r.endTime);
+    if(start<re && end>rs){
+      alert(`❌ Table booked from ${rs.toLocaleString()} to ${re.toLocaleString()}`);
+      btn.disabled=false;
+      btn.textContent="Reserve Now";
+      return;
+    }
+  }
+
+  const data = {
+    firstName:firstName.value.trim(),
+    lastName:lastName.value.trim(),
+    phone: iti.getNumber(),
+    email: email.value.trim(),
+    people: Number(people.value),
+    startTime: start.toISOString(),
+    endTime: end.toISOString(),
+    table,
+    createdAt: new Date().toISOString()
+  };
+
+  const docRef = await addDoc(collection(db,"reservations"), data);
+
+  /* Generate QR */
+  const qrCanvas = document.getElementById("qrCanvas");
+  QRCode.toCanvas(qrCanvas, JSON.stringify({id:docRef.id, ...data}), {width:220});
+
+  document.getElementById("qrContainer").style.display="block";
+  newReservationBtn.style.display = "inline-block"; // show Make New Reservation
+  btn.textContent = "Reserved ✔️";
+
+  /* Download QR automatically */
+  const link = document.createElement("a");
+  link.href = qrCanvas.toDataURL("image/png");
+  link.download = "reservation_qr.png";
+  link.click();
+
+  /* Copy reservation text */
+  document.getElementById("copyMessage").onclick = () => {
+    const message = `
+Reservation for ${data.firstName} ${data.lastName}
+Phone: ${data.phone}
+Email: ${data.email || "-"}
+People: ${data.people}
+Table: ${data.table}
+From: ${start.toLocaleString()}
+To: ${end.toLocaleString()}
+`;
+    navigator.clipboard.writeText(message).then(()=> alert("✅ Reservation message copied!"));
+  }
+}
+
+/* Event Listeners */
+reserveBtn.addEventListener("click", submitForm);
+
+/* Make New Reservation */
+newReservationBtn.addEventListener("click", () => {
+  firstName.value = "";
+  lastName.value = "";
+  phone.value = "";
+  email.value = "";
+  people.value = "";
+  startTime.value = "";
+  endTime.value = "";
+  table.value = "";
+
+  document.getElementById("qrContainer").style.display = "none";
+  newReservationBtn.style.display = "none";
+
+  reserveBtn.disabled = false;
+  reserveBtn.textContent = "Reserve Now";
+});
+</script>
+
+</body>
+</html>
+
